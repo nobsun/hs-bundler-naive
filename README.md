@@ -111,7 +111,7 @@ import Data.Map qualified as M
 import Data.String
 ```
 
-に書き換え、このファイルの末尾に以下を追加する（または、`{- Bonsai code -}`だけを含む行を以下に書き換える）。
+に書き換え、このファイルの末尾に以下を追加します（または、`{- Bonsai code -}`だけを含む行を以下に書き換えます）。
 
 ```haskell
 type MultiSet a = M.Map a Int
