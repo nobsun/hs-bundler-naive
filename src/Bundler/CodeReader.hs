@@ -14,7 +14,7 @@ import Bundler.Types
 
 {- DECL readImpLs [firstParse,rImpLs] ["Text.ParserCombinators.ReadP"] -}
 readImpLs :: String -> [EntityName]
-readImpLs = firstParse . readP_to_S rImpLs 
+readImpLs = firstParse <*> readP_to_S rImpLs 
 
 {- DECL rParenR [rParenL,rParenR,rName,rComma] ["Text.ParserCombinators.ReadP"] -}
 rImpLs :: ReadP [EntityName]
@@ -32,9 +32,13 @@ rParenR = skipSpaces *> char ')'
 {- | SegInfo の読み込み
 >>> readSegInfo "{- DECL readSegInfo [firstParse,rSegInfo] [\"Text.ParserCombinators.ReadP\"] -}"
 ("readSegInfo",["firstParse","rSegInfo"],["Text.ParserCombinators.ReadP"])
+
+>>> readSegInfo "{- DECL squar [square,(^!)] [] -}"
+("squar",["square","(^!)"],[])
+
 -}
 readSegInfo :: String -> SegInfo
-readSegInfo = firstParse . readP_to_S rSegInfo
+readSegInfo = firstParse <*> readP_to_S rSegInfo
 
 {- DECL rSegInfo [SegInfo,rName,rDeps,rImps] ["Text.ParserCombinators.ReadP"] -}
 rSegInfo :: ReadP SegInfo
@@ -43,7 +47,20 @@ rSegInfo = between (skipSpaces *> string "{- DECL ") (skipSpaces *> string "-}")
 
 {- DECL rName [isIdHead,isIdChar] ["Text.ParserCombinators.ReadP"] -}
 rName :: ReadP String
-rName = skipSpaces *> ((:) <$> satisfy isIdHead <*> munch isIdChar)
+rName =   skipSpaces *> (((:) <$> satisfy isIdHead <*> munch isIdChar)
+      +++ rSection)
+
+{- DECL rSection [mkSection, rBOPSym] ["Text.ParserCombinators.ReadP"] -}
+rSection :: ReadP String
+rSection = mkSection <$> between (char '(') (char ')') rBOPSym
+
+{- DECL mkSection [] [] -}
+mkSection :: String -> String
+mkSection s = ('(' :) . (s ++) . (')':) $ ""
+
+{- DECL rBOPSym [] ["Text.ParserCombinators.ReadP"] -}
+rBOPSym :: ReadP String
+rBOPSym = munch1 (`elem` ("!#$%&*+./<=>?@\\^|-~:" :: String))
 
 {- DECL isIdHead [] ["Data.Char"] -}
 isIdHead :: Char -> Bool
@@ -78,7 +95,13 @@ rComma :: ReadP Char
 rComma = skipSpaces *> char ','
 
 {- DECL firstParse [] [] -}
-firstParse :: [(a, String)] -> a
-firstParse rs = case filter (null . snd) rs of
+firstParse :: String -> [(a, String)] -> a
+firstParse s rs = case filter (null . snd) rs of
     (x,_):_ -> x
-    _       -> error "no parse"
+    _       -> error $ "no parse: " ++ s
+
+{-
+>>> parse = readP_to_S
+>>> parse rName "(^!)"
+[("(^!)","")]
+-}
